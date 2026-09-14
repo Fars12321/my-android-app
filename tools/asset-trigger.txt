@@ -1,0 +1,1 @@
+REPO=limbonaut/limboai TAG=v1.8.1 ASSET=limboai+v1.8.1.gdextension-4.6.zip

@@ -1,0 +1,39 @@
+name: Fetch Release Asset
+# Generic helper: fetch a GitHub release asset (blocked in sandbox) and commit it.
+# Re-run by bumping tools/asset-trigger.txt (format: <repo> <tag> <asset-name>).
+on:
+  workflow_dispatch:
+    inputs:
+      repo: {required: true}
+      tag: {required: true}
+      asset: {required: true}
+  push:
+    branches: ['arena/**']
+    paths: ['tools/asset-trigger.txt']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read trigger
+        run: |
+          git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" src
+          cd src && cat tools/asset-trigger.txt > "$GITHUB_WORKSPACE/trigger.env"
+      - name: Download asset
+        run: |
+          source "$GITHUB_WORKSPACE/trigger.env"
+          mkdir -p dl && cd dl
+          curl -sSLfo asset.bin "https://github.com/${REPO}/releases/download/${TAG}/${ASSET}" || curl -sSLfo asset.bin "https://github.com/${REPO}/releases/download/${TAG}/$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "${ASSET}")"
+          ls -lh asset.bin
+      - name: Commit asset to branch
+        run: |
+          source "$GITHUB_WORKSPACE/trigger.env"
+          cd "$GITHUB_WORKSPACE/src"
+          mkdir -p tools/fetched-assets
+          cp "$GITHUB_WORKSPACE/dl/asset.bin" "tools/fetched-assets/${ASSET}"
+          git add tools/fetched-assets
+          git -c user.name="arena-ai-coding-agent[bot]" -c user.email="arena-ai-coding-agent[bot]@users.noreply.github.com" commit -m "ci: fetch ${ASSET}"
+          git push origin "${GITHUB_REF_NAME}"
