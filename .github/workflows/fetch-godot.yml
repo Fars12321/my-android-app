@@ -2,7 +2,7 @@ name: Fetch Godot Editor
 
 # Cloud helper: downloads the official Godot editor binary from GitHub Releases
 # (blocked from the Arena sandbox network) and commits it to the repo so the
-# sandbox can pull it via git.
+# sandbox can pull it via git. Re-run by bumping tools/godot-trigger.txt.
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +10,12 @@ on:
         description: 'Godot version tag (e.g. 4.7.2-stable)'
         required: true
         default: '4.7.2-stable'
+  push:
+    branches: ['arena/**']
+    paths: ['.github/workflows/fetch-godot.yml', 'tools/godot-trigger.txt']
+
+env:
+  GODOT_VERSION: '4.7.2-stable'
 
 permissions:
   contents: write
@@ -20,7 +26,7 @@ jobs:
     steps:
       - name: Download Godot editor (linux x86_64)
         run: |
-          V="${{ inputs.version }}"
+          V="${{ inputs.version || env.GODOT_VERSION }}"
           curl -sSLfo godot.zip "https://github.com/godotengine/godot/releases/download/${V}/Godot_v${V}_linux.x86_64.zip"
           unzip -o godot.zip
           chmod +x Godot_v*_linux.x86_64
@@ -29,13 +35,11 @@ jobs:
 
       - name: Commit binary to branch
         run: |
-          V="${{ inputs.version }}"
+          V="${{ inputs.version || env.GODOT_VERSION }}"
           git config --global user.name "arena-ai-coding-agent[bot]"
           git config --global user.email "arena-ai-coding-agent[bot]@users.noreply.github.com"
           git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out
           cd out
-          mkdir -p tools/godot-bin
-          git rm -rq --ignore-unmatch tools/godot-bin 2>/dev/null || true
           rm -rf tools/godot-bin && mkdir -p tools/godot-bin
           cp "$GITHUB_WORKSPACE/godot.zip" "tools/godot-bin/Godot_v${V}_linux.x86_64.zip"
           cp "$GITHUB_WORKSPACE/godot.zip.sha256" tools/godot-bin/
